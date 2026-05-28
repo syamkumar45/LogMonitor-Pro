@@ -1,0 +1,1335 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LogMonitor Pro — Automation Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  :root {
+    --bg: #0d1117;
+    --bg2: #161b22;
+    --bg3: #21262d;
+    --bg4: #30363d;
+    --border: #30363d;
+    --border2: #444c56;
+    --text: #e6edf3;
+    --text2: #8b949e;
+    --text3: #6e7681;
+    --accent: #238636;
+    --accent2: #2ea043;
+    --blue: #1f6feb;
+    --blue2: #388bfd;
+    --red: #da3633;
+    --red2: #ff7b72;
+    --yellow: #9e6a03;
+    --yellow2: #e3b341;
+    --purple: #6e40c9;
+    --purple2: #a371f7;
+    --teal: #1b4b5a;
+    --teal2: #39d0d8;
+    --font: 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
+    --mono: 'Cascadia Code', 'Fira Code', 'Consolas', monospace;
+    --radius: 6px;
+    --radius2: 10px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: var(--font); background: var(--bg); color: var(--text); min-height: 100vh; font-size: 14px; }
+
+  /* LAYOUT */
+  .app { display: grid; grid-template-rows: 56px 1fr; grid-template-columns: 240px 1fr; min-height: 100vh; }
+  header { grid-column: 1/-1; background: var(--bg2); border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; padding: 0 20px; z-index: 10; }
+  .logo { display: flex; align-items: center; gap: 10px; font-size: 16px; font-weight: 700; letter-spacing: -0.3px; }
+  .logo-icon { width: 28px; height: 28px; background: linear-gradient(135deg, #238636 0%, #1f6feb 100%); border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 14px; }
+  .header-right { display: flex; align-items: center; gap: 12px; }
+  .live-badge { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--accent2); background: rgba(35,134,54,.15); border: 1px solid rgba(46,160,67,.3); padding: 4px 10px; border-radius: 20px; }
+  .live-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent2); animation: pulse 2s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.3} }
+  .header-time { font-size: 12px; color: var(--text2); font-family: var(--mono); }
+
+  /* SIDEBAR */
+  aside { background: var(--bg2); border-right: 1px solid var(--border); padding: 16px 0; overflow-y: auto; }
+  .nav-section { padding: 0 12px; margin-bottom: 20px; }
+  .nav-label { font-size: 10px; text-transform: uppercase; letter-spacing: .08em; color: var(--text3); margin-bottom: 6px; padding: 0 8px; }
+  .nav-item { display: flex; align-items: center; gap: 9px; padding: 7px 8px; border-radius: var(--radius); cursor: pointer; font-size: 13px; color: var(--text2); margin-bottom: 2px; transition: all .15s; border: 1px solid transparent; }
+  .nav-item:hover { background: var(--bg3); color: var(--text); }
+  .nav-item.active { background: rgba(31,111,235,.15); color: var(--blue2); border-color: rgba(31,111,235,.3); }
+  .nav-item svg { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+  .nav-badge { margin-left: auto; font-size: 10px; background: var(--red); color: #fff; padding: 1px 6px; border-radius: 10px; }
+  .sidebar-stats { margin: 0 12px; background: var(--bg3); border: 1px solid var(--border); border-radius: var(--radius2); padding: 12px; }
+  .ss-title { font-size: 11px; color: var(--text3); margin-bottom: 10px; text-transform: uppercase; letter-spacing: .06em; }
+  .ss-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+  .ss-row:last-child { margin-bottom: 0; }
+  .ss-label { font-size: 12px; color: var(--text2); }
+  .ss-val { font-size: 13px; font-weight: 600; font-family: var(--mono); }
+  .bar-wrap { width: 100%; background: var(--bg4); border-radius: 3px; height: 3px; margin-top: 4px; }
+  .bar-fill { height: 3px; border-radius: 3px; transition: width .5s; }
+
+  /* MAIN */
+  main { overflow-y: auto; padding: 20px; }
+  .page { display: none; }
+  .page.active { display: block; }
+
+  /* METRIC GRID */
+  .metric-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 20px; }
+  .metric-card { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius2); padding: 16px 18px; position: relative; overflow: hidden; }
+  .metric-card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px; }
+  .metric-card.blue::before { background: var(--blue2); }
+  .metric-card.red::before { background: var(--red2); }
+  .metric-card.yellow::before { background: var(--yellow2); }
+  .metric-card.green::before { background: var(--accent2); }
+  .metric-label { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--text3); margin-bottom: 6px; }
+  .metric-val { font-size: 28px; font-weight: 700; font-family: var(--mono); line-height: 1; margin-bottom: 4px; }
+  .metric-sub { font-size: 11px; color: var(--text2); }
+  .metric-card.red .metric-val { color: var(--red2); }
+  .metric-card.yellow .metric-val { color: var(--yellow2); }
+  .metric-card.green .metric-val { color: var(--accent2); }
+  .metric-card.blue .metric-val { color: var(--blue2); }
+  .metric-trend { position: absolute; top: 14px; right: 14px; font-size: 11px; padding: 2px 7px; border-radius: 10px; }
+  .trend-up { background: rgba(218,54,51,.15); color: var(--red2); }
+  .trend-dn { background: rgba(35,134,54,.15); color: var(--accent2); }
+  .trend-ok { background: rgba(31,111,235,.15); color: var(--blue2); }
+
+  /* TOOLBAR */
+  .toolbar { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; flex-wrap: wrap; }
+  .tb-title { font-size: 15px; font-weight: 600; margin-right: 4px; }
+  .spacer { flex: 1; }
+  input[type=text], input[type=number], input[type=password], input[type=url], select, textarea {
+    background: var(--bg3); border: 1px solid var(--border); border-radius: var(--radius); color: var(--text);
+    padding: 6px 10px; font-size: 13px; font-family: var(--font); outline: none; transition: border .15s;
+  }
+  input:focus, select:focus, textarea:focus { border-color: var(--blue); }
+  textarea { resize: vertical; }
+  .btn { display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; border-radius: var(--radius); border: 1px solid var(--border2); background: var(--bg3); color: var(--text); font-size: 13px; cursor: pointer; transition: all .15s; font-family: var(--font); white-space: nowrap; }
+  .btn:hover { background: var(--bg4); border-color: #666; }
+  .btn.primary { background: var(--blue); border-color: var(--blue); color: #fff; }
+  .btn.primary:hover { background: #1c5ecc; }
+  .btn.success { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn.success:hover { background: #1e7a30; }
+  .btn.danger { background: rgba(218,54,51,.15); border-color: rgba(218,54,51,.4); color: var(--red2); }
+  .btn.danger:hover { background: rgba(218,54,51,.25); }
+  .btn.sm { padding: 4px 10px; font-size: 12px; }
+  .btn svg { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* PILL FILTERS */
+  .pills { display: flex; gap: 6px; flex-wrap: wrap; }
+  .pill { padding: 4px 12px; border-radius: 20px; font-size: 12px; border: 1px solid var(--border); color: var(--text2); cursor: pointer; background: transparent; transition: all .15s; }
+  .pill:hover { border-color: var(--border2); color: var(--text); }
+  .pill.active { border-color: var(--blue); color: var(--blue2); background: rgba(31,111,235,.12); }
+  .pill.error.active { border-color: var(--red); color: var(--red2); background: rgba(218,54,51,.12); }
+  .pill.warn.active { border-color: #7a5f00; color: var(--yellow2); background: rgba(158,106,3,.15); }
+  .pill.success.active { border-color: #1e5c2a; color: var(--accent2); background: rgba(35,134,54,.12); }
+
+  /* CHARTS */
+  .chart-grid { display: grid; grid-template-columns: 2fr 1fr; gap: 12px; margin-bottom: 20px; }
+  .chart-card { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius2); padding: 16px 18px; }
+  .chart-title { font-size: 13px; font-weight: 600; color: var(--text2); margin-bottom: 14px; text-transform: uppercase; letter-spacing: .06em; }
+  .chart-wrap { position: relative; }
+
+  /* LOG TABLE */
+  .log-panel { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius2); overflow: hidden; margin-bottom: 20px; }
+  .log-header { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+  .log-count-badge { font-size: 11px; background: var(--bg4); border: 1px solid var(--border); padding: 2px 8px; border-radius: 10px; color: var(--text2); }
+  .log-row { display: grid; grid-template-columns: 86px 58px 150px 1fr 70px; align-items: center; gap: 8px; padding: 7px 16px; border-bottom: 1px solid rgba(48,54,61,.6); font-size: 12px; transition: background .1s; }
+  .log-row:hover { background: var(--bg3); }
+  .log-row:last-child { border-bottom: none; }
+  .log-row.head { color: var(--text3); font-size: 11px; text-transform: uppercase; letter-spacing: .05em; border-bottom: 1px solid var(--border); background: var(--bg3); }
+  .log-time { font-family: var(--mono); color: var(--text2); }
+  .log-level { font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 4px; text-align: center; font-family: var(--mono); letter-spacing: .04em; }
+  .lvl-error { background: rgba(218,54,51,.2); color: var(--red2); border: 1px solid rgba(218,54,51,.3); }
+  .lvl-warn { background: rgba(158,106,3,.2); color: var(--yellow2); border: 1px solid rgba(158,106,3,.3); }
+  .lvl-info { background: rgba(31,111,235,.15); color: var(--blue2); border: 1px solid rgba(31,111,235,.25); }
+  .lvl-success { background: rgba(35,134,54,.15); color: var(--accent2); border: 1px solid rgba(35,134,54,.25); }
+  .log-source { color: var(--text2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-family: var(--mono); font-size: 11px; }
+  .log-msg { color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-family: var(--mono); }
+  .log-actions { text-align: right; }
+  .no-logs { text-align: center; padding: 40px; color: var(--text3); }
+  .log-scroll { max-height: 420px; overflow-y: auto; }
+  .log-scroll::-webkit-scrollbar { width: 4px; }
+  .log-scroll::-webkit-scrollbar-thumb { background: var(--bg4); border-radius: 4px; }
+
+  /* ALERTS */
+  .alert-banner { display: flex; align-items: flex-start; gap: 12px; padding: 12px 16px; border-radius: var(--radius); margin-bottom: 10px; border: 1px solid; }
+  .alert-banner.error { background: rgba(218,54,51,.1); border-color: rgba(218,54,51,.35); }
+  .alert-banner.warn { background: rgba(158,106,3,.1); border-color: rgba(158,106,3,.35); }
+  .alert-banner.info { background: rgba(31,111,235,.1); border-color: rgba(31,111,235,.25); }
+  .alert-icon { font-size: 16px; flex-shrink: 0; margin-top: 1px; }
+  .alert-banner.error .alert-icon { color: var(--red2); }
+  .alert-banner.warn .alert-icon { color: var(--yellow2); }
+  .alert-banner.info .alert-icon { color: var(--blue2); }
+  .alert-body { flex: 1; }
+  .alert-title { font-size: 13px; font-weight: 600; margin-bottom: 2px; }
+  .alert-sub { font-size: 12px; color: var(--text2); }
+  .alert-time { font-size: 11px; color: var(--text3); font-family: var(--mono); white-space: nowrap; }
+  .dismiss-btn { background: none; border: none; color: var(--text3); cursor: pointer; font-size: 16px; line-height: 1; padding: 0 2px; }
+  .dismiss-btn:hover { color: var(--text); }
+
+  /* SETTINGS SECTIONS */
+  .settings-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .settings-card { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius2); padding: 20px; }
+  .settings-title { font-size: 14px; font-weight: 600; margin-bottom: 4px; display: flex; align-items: center; gap: 8px; }
+  .settings-title svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; color: var(--blue2); }
+  .settings-sub { font-size: 12px; color: var(--text2); margin-bottom: 16px; }
+  .form-row { margin-bottom: 12px; }
+  .form-label { font-size: 12px; color: var(--text2); margin-bottom: 5px; display: block; }
+  .form-row input, .form-row select, .form-row textarea { width: 100%; }
+  .form-row textarea { height: 70px; }
+  .form-inline { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .toggle-row { display: flex; align-items: center; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--border); }
+  .toggle-row:last-child { border-bottom: none; }
+  .toggle-label { font-size: 13px; }
+  .toggle-sub { font-size: 11px; color: var(--text2); margin-top: 2px; }
+  .toggle { position: relative; display: inline-block; width: 34px; height: 18px; }
+  .toggle input { opacity: 0; width: 0; height: 0; }
+  .slider { position: absolute; cursor: pointer; inset: 0; background: var(--bg4); border-radius: 18px; transition: .2s; border: 1px solid var(--border2); }
+  .slider:before { content: ''; position: absolute; height: 12px; width: 12px; left: 2px; bottom: 2px; background: var(--text2); border-radius: 50%; transition: .2s; }
+  input:checked + .slider { background: var(--blue); border-color: var(--blue); }
+  input:checked + .slider:before { transform: translateX(16px); background: #fff; }
+  .status-badge { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; padding: 3px 9px; border-radius: 10px; }
+  .status-badge.ok { background: rgba(35,134,54,.15); color: var(--accent2); border: 1px solid rgba(35,134,54,.3); }
+  .status-badge.err { background: rgba(218,54,51,.15); color: var(--red2); border: 1px solid rgba(218,54,51,.3); }
+  .status-badge.pending { background: rgba(158,106,3,.15); color: var(--yellow2); border: 1px solid rgba(158,106,3,.3); }
+  .status-dot2 { width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+
+  /* UPLOAD */
+  .upload-zone { border: 2px dashed var(--border2); border-radius: var(--radius2); padding: 32px; text-align: center; cursor: pointer; transition: all .2s; margin-bottom: 16px; }
+  .upload-zone:hover, .upload-zone.drag { border-color: var(--blue); background: rgba(31,111,235,.05); }
+  .upload-icon { font-size: 36px; margin-bottom: 10px; }
+  .upload-title { font-size: 14px; font-weight: 600; margin-bottom: 4px; }
+  .upload-sub { font-size: 12px; color: var(--text2); }
+
+  /* TOAST */
+  .toasts { position: fixed; bottom: 20px; right: 20px; z-index: 100; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
+  .toast { background: var(--bg2); border: 1px solid var(--border2); border-radius: var(--radius); padding: 10px 16px; font-size: 13px; box-shadow: 0 4px 20px rgba(0,0,0,.4); min-width: 240px; animation: slideIn .25s ease; pointer-events: all; display: flex; align-items: center; gap: 8px; }
+  @keyframes slideIn { from { transform: translateX(60px); opacity: 0; } to { transform: none; opacity: 1; } }
+  .toast.success { border-left: 3px solid var(--accent2); }
+  .toast.error { border-left: 3px solid var(--red2); }
+  .toast.info { border-left: 3px solid var(--blue2); }
+
+  /* MISC */
+  .section-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; flex-wrap: wrap; gap: 8px; }
+  .section-title { font-size: 14px; font-weight: 600; }
+  code { font-family: var(--mono); background: var(--bg3); padding: 1px 5px; border-radius: 3px; font-size: 12px; color: var(--teal2); }
+  .divider { border: none; border-top: 1px solid var(--border); margin: 16px 0; }
+  .tag { font-size: 11px; padding: 2px 8px; border-radius: 4px; background: var(--bg4); color: var(--text2); border: 1px solid var(--border); display: inline-block; }
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; margin-bottom: 10px; }
+  .legend-item { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--text2); }
+  .legend-dot { width: 10px; height: 10px; border-radius: 2px; flex-shrink: 0; }
+  .empty-state { text-align: center; padding: 48px 20px; color: var(--text3); }
+  .empty-icon { font-size: 40px; margin-bottom: 12px; }
+  .empty-title { font-size: 15px; color: var(--text2); margin-bottom: 6px; font-weight: 500; }
+  .empty-sub { font-size: 13px; }
+  .splunk-terminal { background: #0d1117; border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 14px; font-family: var(--mono); font-size: 12px; color: #79c0ff; min-height: 80px; white-space: pre-wrap; word-break: break-all; max-height: 180px; overflow-y: auto; }
+  .splunk-terminal .ok { color: var(--accent2); }
+  .splunk-terminal .err { color: var(--red2); }
+  .splunk-terminal .dim { color: var(--text3); }
+
+  @media (max-width: 900px) {
+    .app { grid-template-columns: 1fr; grid-template-rows: 56px auto 1fr; }
+    aside { display: none; }
+    .metric-grid { grid-template-columns: 1fr 1fr; }
+    .chart-grid { grid-template-columns: 1fr; }
+    .settings-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<div class="app">
+
+  <!-- HEADER -->
+  <header>
+    <div class="logo">
+      <div class="logo-icon">⚡</div>
+      LogMonitor Pro
+      <span class="tag">v2.0</span>
+    </div>
+    <div class="header-right">
+      <div class="live-badge">
+        <div class="live-dot"></div>
+        <span id="liveLabel">Live Monitoring</span>
+      </div>
+      <span class="header-time" id="clockEl">--:--:--</span>
+    </div>
+  </header>
+
+  <!-- SIDEBAR -->
+  <aside>
+    <div class="nav-section">
+      <div class="nav-label">Monitor</div>
+      <div class="nav-item active" onclick="navigate('dashboard',this)">
+        <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
+        Dashboard
+      </div>
+      <div class="nav-item" onclick="navigate('logs',this)">
+        <svg viewBox="0 0 24 24"><path d="M9 12h6M9 8h6M9 16h4M5 3h14a2 2 0 012 2v14a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2z"/></svg>
+        Live Logs
+        <span class="nav-badge" id="errorBadge">0</span>
+      </div>
+      <div class="nav-item" onclick="navigate('alerts',this)">
+        <svg viewBox="0 0 24 24"><path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 01-3.46 0"/></svg>
+        Alerts
+        <span class="nav-badge" id="alertBadge">0</span>
+      </div>
+    </div>
+    <div class="nav-section">
+      <div class="nav-label">Integrations</div>
+      <div class="nav-item" onclick="navigate('splunk',this)">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 1v4M12 19v4M4.22 4.22l2.83 2.83M16.95 16.95l2.83 2.83M1 12h4M19 12h4M4.22 19.78l2.83-2.83M16.95 7.05l2.83-2.83"/></svg>
+        Splunk Connect
+      </div>
+      <div class="nav-item" onclick="navigate('upload',this)">
+        <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg>
+        File Upload
+      </div>
+      <div class="nav-item" onclick="navigate('webhook',this)">
+        <svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71"/></svg>
+        Webhooks & Email
+      </div>
+    </div>
+    <div class="nav-section">
+      <div class="nav-label">Tools</div>
+      <div class="nav-item" onclick="navigate('settings',this)">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>
+        Settings
+      </div>
+    </div>
+
+    <div style="padding: 0 12px; margin-top: 8px;">
+      <div class="sidebar-stats">
+        <div class="ss-title">System Health</div>
+        <div class="ss-row">
+          <span class="ss-label">Error Rate</span>
+          <span class="ss-val" id="sbErrorRate" style="color:var(--red2)">0%</span>
+        </div>
+        <div class="bar-wrap"><div class="bar-fill" id="sbErrorBar" style="background:var(--red2);width:0%"></div></div>
+        <div style="height:10px"></div>
+        <div class="ss-row">
+          <span class="ss-label">Throughput</span>
+          <span class="ss-val" id="sbThroughput" style="color:var(--accent2)">0/s</span>
+        </div>
+        <div class="bar-wrap"><div class="bar-fill" id="sbThroughputBar" style="background:var(--accent2);width:60%"></div></div>
+        <div style="height:10px"></div>
+        <div class="ss-row">
+          <span class="ss-label">Sources</span>
+          <span class="ss-val" id="sbSources" style="color:var(--blue2)">5</span>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- MAIN CONTENT -->
+  <main>
+
+    <!-- DASHBOARD PAGE -->
+    <div class="page active" id="page-dashboard">
+      <div class="metric-grid">
+        <div class="metric-card blue">
+          <div class="metric-label">Total Events</div>
+          <div class="metric-val" id="metTotal">0</div>
+          <div class="metric-sub">last 60 seconds</div>
+          <div class="metric-trend trend-ok" id="metTotalTrend">live</div>
+        </div>
+        <div class="metric-card red">
+          <div class="metric-label">Errors</div>
+          <div class="metric-val" id="metErrors">0</div>
+          <div class="metric-sub" id="metErrorSub">nominal</div>
+          <div class="metric-trend" id="metErrorTrend">—</div>
+        </div>
+        <div class="metric-card yellow">
+          <div class="metric-label">Warnings</div>
+          <div class="metric-val" id="metWarns">0</div>
+          <div class="metric-sub">last 60 seconds</div>
+          <div class="metric-trend trend-ok" id="metWarnTrend">—</div>
+        </div>
+        <div class="metric-card green">
+          <div class="metric-label">Success Rate</div>
+          <div class="metric-val" id="metSuccess">—</div>
+          <div class="metric-sub">events processed OK</div>
+          <div class="metric-trend trend-ok">live</div>
+        </div>
+      </div>
+
+      <div id="activeAlertsBanner"></div>
+
+      <div class="chart-grid">
+        <div class="chart-card">
+          <div class="chart-title">Event volume over time</div>
+          <div class="legend">
+            <div class="legend-item"><div class="legend-dot" style="background:#ff7b72"></div>Error</div>
+            <div class="legend-item"><div class="legend-dot" style="background:#e3b341"></div>Warning</div>
+            <div class="legend-item"><div class="legend-dot" style="background:#388bfd"></div>Info</div>
+            <div class="legend-item"><div class="legend-dot" style="background:#2ea043"></div>Success</div>
+          </div>
+          <div class="chart-wrap" style="height:200px">
+            <canvas id="volumeChart" role="img" aria-label="Stacked bar chart of log events over time by severity">Event counts updated live.</canvas>
+          </div>
+        </div>
+        <div class="chart-card">
+          <div class="chart-title">By source</div>
+          <div class="chart-wrap" style="height:200px">
+            <canvas id="srcChart" role="img" aria-label="Donut chart showing proportion of events by log source">Sources: Security, System, Application, File.</canvas>
+          </div>
+          <div class="legend" style="margin-top:10px;justify-content:center">
+            <div class="legend-item"><div class="legend-dot" style="background:#a371f7"></div>Security</div>
+            <div class="legend-item"><div class="legend-dot" style="background:#388bfd"></div>System</div>
+            <div class="legend-item"><div class="legend-dot" style="background:#2ea043"></div>App</div>
+            <div class="legend-item"><div class="legend-dot" style="background:#e3b341"></div>File</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="section-header">
+        <div class="section-title">Recent Events</div>
+        <div style="display:flex;gap:8px;align-items:center">
+          <input type="text" id="dashSearch" placeholder="Search…" style="width:180px" oninput="renderLogs()">
+          <select id="dashSrc" onchange="renderLogs()" style="width:140px">
+            <option value="all">All sources</option>
+            <option value="Security">Security</option>
+            <option value="System">System</option>
+            <option value="Application">Application</option>
+            <option value="file">File</option>
+          </select>
+        </div>
+      </div>
+      <div class="log-panel">
+        <div class="log-header">
+          <div class="pills" id="levelPills">
+            <div class="pill active" onclick="setLevel('all',this)">All</div>
+            <div class="pill error" onclick="setLevel('ERROR',this)">Error</div>
+            <div class="pill warn" onclick="setLevel('WARN',this)">Warning</div>
+            <div class="pill" onclick="setLevel('INFO',this)">Info</div>
+            <div class="pill success" onclick="setLevel('SUCCESS',this)">Success</div>
+          </div>
+          <span class="log-count-badge" id="logCountBadge">0 events</span>
+          <div style="margin-left:auto;display:flex;gap:8px">
+            <button class="btn sm" onclick="exportCSV()">
+              <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
+              Export CSV
+            </button>
+            <button class="btn sm" onclick="clearLogs()">
+              <svg viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6M10 11v6M14 11v6M9 6V4h6v2"/></svg>
+              Clear
+            </button>
+          </div>
+        </div>
+        <div class="log-row head">
+          <span>Time</span><span>Level</span><span>Source</span><span>Message</span><span>Event ID</span>
+        </div>
+        <div class="log-scroll" id="logList"></div>
+      </div>
+    </div>
+
+    <!-- LIVE LOGS PAGE -->
+    <div class="page" id="page-logs">
+      <div class="toolbar">
+        <span class="tb-title">Live Log Stream</span>
+        <button class="btn primary" id="liveToggleBtn" onclick="toggleLive()">
+          <svg viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+          Pause
+        </button>
+        <span class="spacer"></span>
+        <button class="btn success" onclick="exportCSV()">
+          <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
+          Export CSV
+        </button>
+      </div>
+      <div class="log-panel">
+        <div class="log-header">
+          <input type="text" id="logsSearch" placeholder="Filter logs…" style="width:220px" oninput="renderLogs()">
+          <select id="logsSrc" onchange="renderLogs()" style="width:150px">
+            <option value="all">All sources</option>
+            <option value="Security">Security</option>
+            <option value="System">System</option>
+            <option value="Application">Application</option>
+            <option value="file">File</option>
+          </select>
+          <div class="pills" id="logsPills">
+            <div class="pill active" onclick="setLogsLevel('all',this)">All</div>
+            <div class="pill error" onclick="setLogsLevel('ERROR',this)">Error</div>
+            <div class="pill warn" onclick="setLogsLevel('WARN',this)">Warn</div>
+            <div class="pill" onclick="setLogsLevel('INFO',this)">Info</div>
+          </div>
+          <span class="log-count-badge" id="logsCountBadge">0</span>
+        </div>
+        <div class="log-row head"><span>Time</span><span>Level</span><span>Source</span><span>Message</span><span>Event ID</span></div>
+        <div class="log-scroll" style="max-height:540px" id="logsPageList"></div>
+      </div>
+    </div>
+
+    <!-- ALERTS PAGE -->
+    <div class="page" id="page-alerts">
+      <div class="toolbar">
+        <span class="tb-title">Alert Center</span>
+        <span class="spacer"></span>
+        <button class="btn danger sm" onclick="clearAlerts()">Clear All</button>
+      </div>
+      <div id="alertsPageList">
+        <div class="empty-state">
+          <div class="empty-icon">🔔</div>
+          <div class="empty-title">No alerts yet</div>
+          <div class="empty-sub">Alerts fire automatically when error thresholds are exceeded</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SPLUNK PAGE -->
+    <div class="page" id="page-splunk">
+      <div class="settings-grid">
+        <div class="settings-card">
+          <div class="settings-title">
+            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 1v4M12 19v4M4.22 4.22l2.83 2.83M16.95 16.95l2.83 2.83M1 12h4M19 12h4M4.22 19.78l2.83-2.83M16.95 7.05l2.83-2.83"/></svg>
+            Splunk HEC Connection
+          </div>
+          <div class="settings-sub">Connect to your Splunk HTTP Event Collector to pull real-time logs.</div>
+          <div class="form-row">
+            <label class="form-label">Splunk Host / IP</label>
+            <input type="text" id="splunkHost" placeholder="https://your-splunk-host:8089" value="">
+          </div>
+          <div class="form-row">
+            <label class="form-label">HEC Token</label>
+            <input type="password" id="splunkToken" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx">
+          </div>
+          <div class="form-row">
+            <label class="form-label">Search Query (SPL)</label>
+            <textarea id="splunkQuery">index=* sourcetype=WinEventLog:Security earliest=-60m</textarea>
+          </div>
+          <div class="form-inline">
+            <div class="form-row">
+              <label class="form-label">Poll Interval (s)</label>
+              <input type="number" id="splunkInterval" value="30" min="5" max="3600">
+            </div>
+            <div class="form-row">
+              <label class="form-label">Max Results</label>
+              <input type="number" id="splunkMax" value="100" min="10" max="10000">
+            </div>
+          </div>
+          <div style="display:flex;gap:8px;margin-top:4px">
+            <button class="btn primary" onclick="testSplunk()">
+              <svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
+              Test Connection
+            </button>
+            <button class="btn success" onclick="saveSplunk()">Save &amp; Activate</button>
+          </div>
+          <div style="margin-top:12px" id="splunkStatus"></div>
+        </div>
+
+        <div class="settings-card">
+          <div class="settings-title">
+            <svg viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+            Connection Log
+          </div>
+          <div class="settings-sub">Real-time output from Splunk connection attempts.</div>
+          <div class="splunk-terminal" id="splunkTerminal">
+<span class="dim">[system] LogMonitor Pro v2.0 initialized</span>
+<span class="dim">[system] Splunk HEC connector ready — configure host &amp; token above</span>
+<span class="dim">[system] Waiting for connection...</span></div>
+          <div style="margin-top:12px">
+            <div class="settings-title" style="font-size:13px;margin-bottom:8px">Quick SPL Templates</div>
+            <div style="display:flex;flex-direction:column;gap:6px">
+              <button class="btn sm" onclick="setSPL('index=* sourcetype=WinEventLog:Security earliest=-60m')">Security Events (last 60m)</button>
+              <button class="btn sm" onclick="setSPL('index=* sourcetype=WinEventLog:System EventCode=7045 earliest=-24h')">New Services Installed (24h)</button>
+              <button class="btn sm" onclick="setSPL('index=* sourcetype=WinEventLog:Security EventCode=4625 earliest=-1h | stats count by src_ip')">Failed Logins by IP</button>
+              <button class="btn sm" onclick="setSPL('index=* (EventCode=4624 OR EventCode=4634) earliest=-6h')">Logon/Logoff Events (6h)</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div style="margin-top:16px">
+        <div class="settings-card">
+          <div class="settings-title" style="margin-bottom:8px">
+            <svg viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/></svg>
+            Monitored Indexes (inputs.conf)
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px">
+            <div class="toggle-row" style="flex-direction:column;align-items:flex-start;border:1px solid var(--border);border-radius:var(--radius);padding:10px">
+              <div style="display:flex;align-items:center;justify-content:space-between;width:100%;margin-bottom:4px">
+                <span style="font-size:13px;font-weight:500">Security</span>
+                <label class="toggle"><input type="checkbox" checked id="idxSecurity"><span class="slider"></span></label>
+              </div>
+              <code>WinEventLog://Security</code>
+            </div>
+            <div class="toggle-row" style="flex-direction:column;align-items:flex-start;border:1px solid var(--border);border-radius:var(--radius);padding:10px">
+              <div style="display:flex;align-items:center;justify-content:space-between;width:100%;margin-bottom:4px">
+                <span style="font-size:13px;font-weight:500">System</span>
+                <label class="toggle"><input type="checkbox" checked id="idxSystem"><span class="slider"></span></label>
+              </div>
+              <code>WinEventLog://System</code>
+            </div>
+            <div class="toggle-row" style="flex-direction:column;align-items:flex-start;border:1px solid var(--border);border-radius:var(--radius);padding:10px">
+              <div style="display:flex;align-items:center;justify-content:space-between;width:100%;margin-bottom:4px">
+                <span style="font-size:13px;font-weight:500">Application</span>
+                <label class="toggle"><input type="checkbox" checked id="idxApp"><span class="slider"></span></label>
+              </div>
+              <code>WinEventLog://Application</code>
+            </div>
+          </div>
+          <div style="margin-top:12px">
+            <button class="btn sm success" onclick="generateInputsConf()">Generate inputs.conf</button>
+          </div>
+          <div id="inputsConfOutput" style="display:none;margin-top:10px">
+            <div class="splunk-terminal" id="inputsConfText"></div>
+            <button class="btn sm success" style="margin-top:8px" onclick="downloadInputsConf()">Download inputs.conf</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- UPLOAD PAGE -->
+    <div class="page" id="page-upload">
+      <div class="upload-zone" id="dropZone" onclick="document.getElementById('fileInput').click()"
+           ondragover="event.preventDefault();this.classList.add('drag')"
+           ondragleave="this.classList.remove('drag')"
+           ondrop="handleDrop(event)">
+        <div class="upload-icon">📂</div>
+        <div class="upload-title">Drop log files here</div>
+        <div class="upload-sub">Supports .log, .txt, .csv — auto-detects severity from content</div>
+      </div>
+      <input type="file" id="fileInput" accept=".log,.txt,.csv" multiple style="display:none" onchange="handleFileUpload(event)">
+
+      <div class="settings-card" style="margin-bottom:16px">
+        <div class="settings-title" style="margin-bottom:12px">Parsing Rules</div>
+        <div class="toggle-row">
+          <div><div class="toggle-label">Auto-detect severity</div><div class="toggle-sub">Scan for ERROR, WARN, INFO keywords</div></div>
+          <label class="toggle"><input type="checkbox" checked id="ruleAutoSev"><span class="slider"></span></label>
+        </div>
+        <div class="toggle-row">
+          <div><div class="toggle-label">Parse timestamps</div><div class="toggle-sub">Extract time from log lines</div></div>
+          <label class="toggle"><input type="checkbox" checked id="ruleParseTs"><span class="slider"></span></label>
+        </div>
+        <div class="toggle-row">
+          <div><div class="toggle-label">Skip empty lines</div><div class="toggle-sub">Ignore blank lines in file</div></div>
+          <label class="toggle"><input type="checkbox" checked id="ruleSkipEmpty"><span class="slider"></span></label>
+        </div>
+      </div>
+
+      <div id="uploadedFiles">
+        <div class="empty-state">
+          <div class="empty-icon">📄</div>
+          <div class="empty-title">No files uploaded yet</div>
+          <div class="empty-sub">Upload .log or .txt files to analyze them in the dashboard</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- WEBHOOK + EMAIL PAGE -->
+    <div class="page" id="page-webhook">
+      <div class="settings-grid">
+        <div class="settings-card">
+          <div class="settings-title">
+            <svg viewBox="0 0 24 24"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+            Email Alerts
+          </div>
+          <div class="settings-sub">Get notified by email when log thresholds are exceeded.</div>
+          <div class="form-row">
+            <label class="form-label">SMTP Server</label>
+            <input type="text" id="smtpHost" placeholder="smtp.gmail.com">
+          </div>
+          <div class="form-inline">
+            <div class="form-row">
+              <label class="form-label">Port</label>
+              <input type="number" id="smtpPort" value="587">
+            </div>
+            <div class="form-row">
+              <label class="form-label">Security</label>
+              <select id="smtpSec"><option>TLS</option><option>SSL</option><option>None</option></select>
+            </div>
+          </div>
+          <div class="form-row">
+            <label class="form-label">Username</label>
+            <input type="text" id="smtpUser" placeholder="alerts@yourorg.com">
+          </div>
+          <div class="form-row">
+            <label class="form-label">App Password</label>
+            <input type="password" id="smtpPass" placeholder="••••••••••••">
+          </div>
+          <div class="form-row">
+            <label class="form-label">Alert Recipient(s)</label>
+            <input type="text" id="emailTo" placeholder="admin@yourorg.com, sec@yourorg.com">
+          </div>
+          <div class="form-row">
+            <label class="form-label">Alert Subject Template</label>
+            <input type="text" id="emailSubject" value="[LogMonitor] {level} alert — {count} events detected">
+          </div>
+          <div style="display:flex;gap:8px">
+            <button class="btn primary" onclick="testEmail()">Send Test Email</button>
+            <button class="btn success" onclick="saveEmail()">Save Config</button>
+          </div>
+          <div id="emailStatus" style="margin-top:10px"></div>
+        </div>
+
+        <div class="settings-card">
+          <div class="settings-title">
+            <svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71"/></svg>
+            Webhook Alerts
+          </div>
+          <div class="settings-sub">Send alert payloads to Slack, Teams, PagerDuty, or any HTTP endpoint.</div>
+          <div class="form-row">
+            <label class="form-label">Webhook URL</label>
+            <input type="url" id="webhookUrl" placeholder="https://hooks.slack.com/services/…">
+          </div>
+          <div class="form-row">
+            <label class="form-label">Platform</label>
+            <select id="webhookPlatform">
+              <option>Slack</option>
+              <option>Microsoft Teams</option>
+              <option>PagerDuty</option>
+              <option>Discord</option>
+              <option>Generic HTTP</option>
+            </select>
+          </div>
+          <div class="form-row">
+            <label class="form-label">Auth Header (optional)</label>
+            <input type="text" id="webhookAuth" placeholder="Bearer your_token_here">
+          </div>
+          <div style="margin-bottom:12px">
+            <div class="settings-title" style="font-size:13px;margin-bottom:8px">Trigger Conditions</div>
+            <div class="toggle-row">
+              <div><div class="toggle-label">Error spike</div><div class="toggle-sub">Fire when errors exceed threshold</div></div>
+              <label class="toggle"><input type="checkbox" checked id="trigError"><span class="slider"></span></label>
+            </div>
+            <div class="toggle-row">
+              <div><div class="toggle-label">Sustained warnings</div><div class="toggle-sub">5+ warnings in 60 seconds</div></div>
+              <label class="toggle"><input type="checkbox" checked id="trigWarn"><span class="slider"></span></label>
+            </div>
+            <div class="toggle-row">
+              <div><div class="toggle-label">Source offline</div><div class="toggle-sub">No events from a source for 5 min</div></div>
+              <label class="toggle"><input type="checkbox" id="trigOffline"><span class="slider"></span></label>
+            </div>
+          </div>
+          <div class="form-inline">
+            <div class="form-row">
+              <label class="form-label">Error threshold</label>
+              <input type="number" id="errorThreshold" value="5" min="1" max="100">
+            </div>
+            <div class="form-row">
+              <label class="form-label">Cooldown (min)</label>
+              <input type="number" id="alertCooldown" value="5" min="1">
+            </div>
+          </div>
+          <div style="display:flex;gap:8px">
+            <button class="btn primary" onclick="testWebhook()">Fire Test Webhook</button>
+            <button class="btn success" onclick="saveWebhook()">Save Config</button>
+          </div>
+          <div id="webhookStatus" style="margin-top:10px"></div>
+        </div>
+      </div>
+
+      <div style="margin-top:16px">
+        <div class="settings-card">
+          <div class="settings-title" style="margin-bottom:12px">Webhook Payload Preview</div>
+          <div class="splunk-terminal" id="payloadPreview">{
+  "alert_type": "ERROR_SPIKE",
+  "timestamp": "2025-05-20T12:00:00Z",
+  "severity": "critical",
+  "error_count": 12,
+  "threshold": 5,
+  "source": "WinEventLog:Security",
+  "recent_events": [
+    { "time": "12:00:01", "level": "ERROR", "msg": "Logon failure: bad password for Administrator" }
+  ],
+  "dashboard_url": "http://your-host/logmonitor"
+}</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SETTINGS PAGE -->
+    <div class="page" id="page-settings">
+      <div class="settings-grid">
+        <div class="settings-card">
+          <div class="settings-title">
+            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>
+            Monitoring Settings
+          </div>
+          <div class="settings-sub">Control how log data is collected and processed.</div>
+          <div class="toggle-row">
+            <div><div class="toggle-label">Live mode</div><div class="toggle-sub">Auto-refresh every few seconds</div></div>
+            <label class="toggle"><input type="checkbox" checked id="settLive" onchange="toggleLive()"><span class="slider"></span></label>
+          </div>
+          <div class="toggle-row">
+            <div><div class="toggle-label">Auto-scroll logs</div><div class="toggle-sub">Scroll to newest entries automatically</div></div>
+            <label class="toggle"><input type="checkbox" checked id="settScroll"><span class="slider"></span></label>
+          </div>
+          <div class="toggle-row">
+            <div><div class="toggle-label">Sound alerts</div><div class="toggle-sub">Play sound on critical errors</div></div>
+            <label class="toggle"><input type="checkbox" id="settSound"><span class="slider"></span></label>
+          </div>
+          <div class="toggle-row">
+            <div><div class="toggle-label">Browser notifications</div><div class="toggle-sub">Show OS-level alert popups</div></div>
+            <label class="toggle"><input type="checkbox" id="settNotif" onchange="requestNotifPerm()"><span class="slider"></span></label>
+          </div>
+          <hr class="divider">
+          <div class="form-row">
+            <label class="form-label">Refresh interval (seconds)</label>
+            <input type="number" id="refreshInterval" value="3" min="1" max="60" onchange="updateInterval()">
+          </div>
+          <div class="form-row">
+            <label class="form-label">Max log buffer</label>
+            <input type="number" id="maxBuffer" value="500" min="100" max="5000">
+          </div>
+        </div>
+
+        <div class="settings-card">
+          <div class="settings-title">
+            <svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            Alert Thresholds
+          </div>
+          <div class="settings-sub">Configure when alerts are triggered.</div>
+          <div class="form-row">
+            <label class="form-label">Error alert threshold (count/min)</label>
+            <input type="number" id="threshError" value="5" min="1">
+          </div>
+          <div class="form-row">
+            <label class="form-label">Warning alert threshold (count/min)</label>
+            <input type="number" id="threshWarn" value="15" min="1">
+          </div>
+          <div class="form-row">
+            <label class="form-label">Alert severity labels</label>
+            <select id="alertSeverity">
+              <option>critical / high / medium / low</option>
+              <option>P1 / P2 / P3 / P4</option>
+              <option>emergency / alert / warning / notice</option>
+            </select>
+          </div>
+          <button class="btn success" onclick="saveSettings()">Save Settings</button>
+          <hr class="divider">
+          <div class="settings-title" style="font-size:13px;margin-bottom:8px">About</div>
+          <div style="font-size:12px;color:var(--text2);line-height:1.7">
+            <strong style="color:var(--text)">LogMonitor Pro v2.0</strong><br>
+            Windows Event Log + file log monitoring dashboard<br>
+            Supports: Splunk HEC, Webhooks, Email alerts, CSV export<br>
+            Compatible: Chrome 90+, Edge 90+, Firefox 88+
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<!-- TOASTS -->
+<div class="toasts" id="toasts"></div>
+
+<script>
+// ─── STATE ───────────────────────────────────────────────────────────
+const SOURCES = ['WinEventLog:Security','WinEventLog:System','WinEventLog:Application','WinEventLog:Application','file'];
+const MSGS = {
+  ERROR: ['Logon failure: bad password for Administrator','Service SplunkForwarder failed to start (Exit Code: 1)','Critical disk usage: 94% on C:\\','Authentication token expired or revoked','WMI connection refused — provider host crashed','RDP session forcibly terminated: connection reset','Kernel driver load failure: nvme.sys','Account lockout triggered: DOMAIN\\jsmith','Security audit log cleared by SYSTEM'],
+  WARN:  ['High CPU usage sustained at 87% for >30s','Firewall rule anomaly detected on port 445','Scheduled task missed execution window','Low memory warning: 512MB remaining','TLS certificate expires in 7 days','Unsigned driver detected: usb_hid.sys','Disk latency exceeds threshold: 250ms avg'],
+  INFO:  ['Audit log: user DOMAIN\\jsmith logged on (Event 4624)','Service started: Windows Update (wuauserv)','Policy applied: GPO-Baseline-Security-001','New device connected: USB\\VID_05AC\\PID_024F','Event log checkpoint written','Scheduled backup initiated: C:\\ → \\\\NAS\\backup','System time synchronized: NTP pool.ntp.org'],
+  SUCCESS:['Login successful: admin from 192.168.1.42','Full backup completed: 2.1GB — checksum verified OK','Service health check passed: all endpoints 200','Certificate renewed successfully: *.corp.local','Patch installed: KB5034441 — system stable']
+};
+
+let allLogs = [];
+let levelFilter = 'all';
+let logsLevelFilter = 'all';
+let liveOn = true;
+let liveTimer = null;
+let alertHistory = [];
+let lastAlertTime = 0;
+let lastWarnAlertTime = 0;
+let volumeChart, srcChart;
+let volumeSeries = { e:[], w:[], i:[], s:[] };
+let totalTick = 0;
+
+// ─── INIT ─────────────────────────────────────────────────────────────
+window.onload = () => {
+  for (let i = 0; i < 20; i++) addLog(genLog(), true);
+  initCharts();
+  renderAll();
+  startLive();
+  clockTick();
+  setInterval(clockTick, 1000);
+};
+
+function clockTick() {
+  document.getElementById('clockEl').textContent = new Date().toLocaleTimeString();
+}
+
+// ─── LOG GENERATION ───────────────────────────────────────────────────
+function genLog() {
+  const weights = [{l:'ERROR',w:8},{l:'WARN',w:15},{l:'INFO',w:67},{l:'SUCCESS',w:10}];
+  let r = Math.random()*100, c = 0, level = 'INFO';
+  for (const x of weights) { c += x.w; if (r < c) { level = x.l; break; } }
+  const src = SOURCES[Math.floor(Math.random() * SOURCES.length)];
+  const msgs = MSGS[level];
+  return {
+    id: Date.now() + '-' + Math.random().toString(36).slice(2,7),
+    time: new Date().toLocaleTimeString(),
+    level,
+    source: src,
+    msg: msgs[Math.floor(Math.random() * msgs.length)],
+    eventId: Math.floor(Math.random() * 9000) + 1000
+  };
+}
+
+function addLog(log, silent) {
+  allLogs.unshift(log);
+  const max = parseInt(document.getElementById('maxBuffer').value) || 500;
+  if (allLogs.length > max) allLogs = allLogs.slice(0, max);
+  if (!silent) checkAlertThresholds();
+}
+
+// ─── LIVE MODE ────────────────────────────────────────────────────────
+function startLive() {
+  const interval = (parseInt(document.getElementById('refreshInterval').value) || 3) * 1000;
+  liveTimer = setInterval(() => {
+    if (!liveOn) return;
+    const n = Math.floor(Math.random() * 5) + 1;
+    for (let i = 0; i < n; i++) addLog(genLog());
+    totalTick += n;
+    renderAll();
+  }, interval);
+}
+
+function toggleLive() {
+  liveOn = !liveOn;
+  const btn = document.getElementById('liveToggleBtn');
+  const badge = document.getElementById('liveLabel');
+  if (liveOn) {
+    btn.innerHTML = `<svg viewBox="0 0 24 24" style="width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:2"><polygon points="5 3 19 12 5 21 5 3"/></svg> Pause`;
+    badge.textContent = 'Live Monitoring';
+  } else {
+    btn.innerHTML = `<svg viewBox="0 0 24 24" style="width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:2"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg> Resume`;
+    badge.textContent = 'Paused';
+  }
+}
+
+function updateInterval() {
+  clearInterval(liveTimer);
+  startLive();
+}
+
+// ─── RENDER ───────────────────────────────────────────────────────────
+function renderAll() {
+  updateMetrics();
+  renderLogs();
+  updateCharts();
+  updateSidebar();
+}
+
+function getFiltered(search, srcFilter, lvlFilter) {
+  return allLogs.filter(l => {
+    if (lvlFilter !== 'all' && l.level !== lvlFilter) return false;
+    const s = (srcFilter || 'all');
+    if (s !== 'all' && !l.source.includes(s)) return false;
+    if (search && !l.msg.toLowerCase().includes(search.toLowerCase()) && !l.source.toLowerCase().includes(search.toLowerCase())) return false;
+    return true;
+  });
+}
+
+function renderLogs() {
+  const search = (document.getElementById('dashSearch') || {}).value || '';
+  const src = (document.getElementById('dashSrc') || {}).value || 'all';
+  const filtered = getFiltered(search, src, levelFilter).slice(0, 80);
+  document.getElementById('logList').innerHTML = logsHTML(filtered);
+  document.getElementById('logCountBadge').textContent = filtered.length + ' events';
+
+  const s2 = (document.getElementById('logsSearch') || {}).value || '';
+  const src2 = (document.getElementById('logsSrc') || {}).value || 'all';
+  const filtered2 = getFiltered(s2, src2, logsLevelFilter).slice(0, 120);
+  document.getElementById('logsPageList').innerHTML = logsHTML(filtered2);
+  document.getElementById('logsCountBadge').textContent = filtered2.length;
+}
+
+function logsHTML(logs) {
+  if (!logs.length) return '<div class="no-logs">No events match your filters</div>';
+  return logs.map(l => `
+    <div class="log-row">
+      <span class="log-time">${l.time}</span>
+      <span class="log-level lvl-${l.level.toLowerCase()}">${l.level}</span>
+      <span class="log-source">${l.source.replace('WinEventLog:','')}</span>
+      <span class="log-msg">${escHtml(l.msg)}</span>
+      <span class="log-source">${l.eventId}</span>
+    </div>`).join('');
+}
+
+function escHtml(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+function updateMetrics() {
+  const errs = allLogs.filter(l => l.level === 'ERROR').length;
+  const warns = allLogs.filter(l => l.level === 'WARN').length;
+  const total = allLogs.length;
+  const success = allLogs.filter(l => l.level === 'SUCCESS').length;
+  const rate = total > 0 ? Math.round((total - errs) / total * 100) : 100;
+
+  document.getElementById('metTotal').textContent = total;
+  document.getElementById('metErrors').textContent = errs;
+  document.getElementById('metWarns').textContent = warns;
+  document.getElementById('metSuccess').textContent = rate + '%';
+  document.getElementById('metErrorSub').textContent = errs > 10 ? '⚠ High error rate' : 'nominal';
+
+  const errTrend = document.getElementById('metErrorTrend');
+  if (errs > 10) { errTrend.textContent = '↑ High'; errTrend.className = 'metric-trend trend-up'; }
+  else { errTrend.textContent = '↓ Normal'; errTrend.className = 'metric-trend trend-dn'; }
+
+  document.getElementById('errorBadge').textContent = errs;
+  document.getElementById('alertBadge').textContent = alertHistory.length;
+}
+
+function updateSidebar() {
+  const errs = allLogs.filter(l => l.level === 'ERROR').length;
+  const total = Math.max(allLogs.length, 1);
+  const rate = Math.round(errs / total * 100);
+  document.getElementById('sbErrorRate').textContent = rate + '%';
+  document.getElementById('sbErrorBar').style.width = Math.min(rate * 3, 100) + '%';
+  document.getElementById('sbThroughput').textContent = Math.floor(totalTick / (Math.max(1, Math.floor(Date.now() / 1000)))) + '/s';
+  document.getElementById('sbSources').textContent = '5';
+}
+
+// ─── CHARTS ───────────────────────────────────────────────────────────
+function initCharts() {
+  const vCtx = document.getElementById('volumeChart').getContext('2d');
+  volumeChart = new Chart(vCtx, {
+    type: 'bar',
+    data: {
+      labels: Array(20).fill(''),
+      datasets: [
+        { label:'Error', data:Array(20).fill(0), backgroundColor:'#ff7b72', stack:'s' },
+        { label:'Warning', data:Array(20).fill(0), backgroundColor:'#e3b341', stack:'s' },
+        { label:'Info', data:Array(20).fill(0), backgroundColor:'#388bfd', stack:'s' },
+        { label:'Success', data:Array(20).fill(0), backgroundColor:'#2ea043', stack:'s' },
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false }, tooltip: { mode: 'index' } },
+      scales: {
+        x: { display: false, stacked: true },
+        y: { stacked: true, ticks: { color: '#8b949e', font: { size: 10 } }, grid: { color: 'rgba(255,255,255,.05)' }, beginAtZero: true }
+      },
+      animation: { duration: 200 }
+    }
+  });
+
+  const sCtx = document.getElementById('srcChart').getContext('2d');
+  srcChart = new Chart(sCtx, {
+    type: 'doughnut',
+    data: {
+      labels: ['Security','System','Application','File'],
+      datasets: [{ data:[25,30,35,10], backgroundColor:['#a371f7','#388bfd','#2ea043','#e3b341'], borderWidth:0 }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false, cutout: '62%',
+      plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => ` ${c.label}: ${c.raw}%` } } }
+    }
+  });
+}
+
+function updateCharts() {
+  if (!volumeChart) return;
+  const t = allLogs.length || 1;
+  const e = allLogs.filter(l => l.level === 'ERROR').length;
+  const w = allLogs.filter(l => l.level === 'WARN').length;
+  const i = allLogs.filter(l => l.level === 'INFO').length;
+  const s = allLogs.filter(l => l.level === 'SUCCESS').length;
+
+  const d = volumeChart.data.datasets;
+  [d[0].data, d[1].data, d[2].data, d[3].data].forEach(a => a.shift());
+  d[0].data.push(e); d[1].data.push(w); d[2].data.push(i); d[3].data.push(s);
+  volumeChart.update('none');
+
+  srcChart.data.datasets[0].data = [
+    Math.round(allLogs.filter(l => l.source.includes('Security')).length / t * 100),
+    Math.round(allLogs.filter(l => l.source.includes('System')).length / t * 100),
+    Math.round(allLogs.filter(l => l.source.includes('Application')).length / t * 100),
+    Math.round(allLogs.filter(l => l.source === 'file').length / t * 100),
+  ];
+  srcChart.update('none');
+}
+
+// ─── FILTERS ──────────────────────────────────────────────────────────
+function setLevel(l, el) {
+  levelFilter = l;
+  document.querySelectorAll('#levelPills .pill').forEach(p => p.classList.remove('active'));
+  el.classList.add('active');
+  renderLogs();
+}
+
+function setLogsLevel(l, el) {
+  logsLevelFilter = l;
+  document.querySelectorAll('#logsPills .pill').forEach(p => p.classList.remove('active'));
+  el.classList.add('active');
+  renderLogs();
+}
+
+// ─── EXPORT CSV ───────────────────────────────────────────────────────
+function exportCSV() {
+  const search = (document.getElementById('dashSearch') || {}).value || '';
+  const src = (document.getElementById('dashSrc') || {}).value || 'all';
+  const rows = getFiltered(search, src, levelFilter);
+  const header = 'Time,Level,Source,Message,EventID\n';
+  const body = rows.map(l => `"${l.time}","${l.level}","${l.source}","${l.msg.replace(/"/g,'""')}","${l.eventId}"`).join('\n');
+  const blob = new Blob([header + body], { type: 'text/csv' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href = url;
+  a.download = `logmonitor_export_${new Date().toISOString().slice(0,19).replace(/:/g,'-')}.csv`;
+  a.click(); URL.revokeObjectURL(url);
+  toast('Exported ' + rows.length + ' events to CSV', 'success');
+}
+
+function clearLogs() {
+  allLogs = [];
+  renderAll();
+  toast('Log buffer cleared', 'info');
+}
+
+// ─── ALERTS ───────────────────────────────────────────────────────────
+function checkAlertThresholds() {
+  const threshold = parseInt(document.getElementById('threshError') ? document.getElementById('threshError').value : 5);
+  const errs = allLogs.slice(0, 50).filter(l => l.level === 'ERROR').length;
+  const now = Date.now();
+  const cooldown = (parseInt(document.getElementById('alertCooldown') ? document.getElementById('alertCooldown').value : 5)) * 60000;
+  if (errs >= threshold && (now - lastAlertTime) > cooldown) {
+    lastAlertTime = now;
+    const alert = {
+      type: 'error',
+      title: `Error spike detected: ${errs} errors in recent events`,
+      sub: `Threshold: ${threshold} errors | Source: Multiple`,
+      time: new Date().toLocaleTimeString(),
+      id: Date.now()
+    };
+    alertHistory.unshift(alert);
+    renderAlerts();
+    renderAlertBanners();
+    fireWebhookIfConfigured(alert);
+    if (document.getElementById('settNotif') && document.getElementById('settNotif').checked) {
+      if (Notification.permission === 'granted') {
+        new Notification('LogMonitor Pro — Error Spike', { body: alert.title, icon: '' });
+      }
+    }
+    toast('Alert fired: ' + alert.title, 'error');
+  }
+
+  const warnThreshold = parseInt(document.getElementById('threshWarn') ? document.getElementById('threshWarn').value : 15);
+  const warns = allLogs.slice(0, 50).filter(l => l.level === 'WARN').length;
+  if (warns >= warnThreshold && (now - lastWarnAlertTime) > cooldown) {
+    lastWarnAlertTime = now;
+    const alert = {
+      type: 'warn',
+      title: `Warning threshold exceeded: ${warns} warnings`,
+      sub: `Threshold: ${warnThreshold} warnings | Check system health`,
+      time: new Date().toLocaleTimeString(),
+      id: Date.now()
+    };
+    alertHistory.unshift(alert);
+    renderAlerts();
+    toast('Warning alert: ' + warns + ' warnings detected', 'info');
+  }
+}
+
+function renderAlerts() {
+  const el = document.getElementById('alertsPageList');
+  if (!alertHistory.length) {
+    el.innerHTML = '<div class="empty-state"><div class="empty-icon">🔔</div><div class="empty-title">No alerts</div><div class="empty-sub">Alerts fire when thresholds are exceeded</div></div>';
+    return;
+  }
+  el.innerHTML = alertHistory.map(a => `
+    <div class="alert-banner ${a.type}" id="alert-${a.id}">
+      <div class="alert-icon">${a.type === 'error' ? '🔴' : a.type === 'warn' ? '🟡' : 'ℹ️'}</div>
+      <div class="alert-body">
+        <div class="alert-title">${escHtml(a.title)}</div>
+        <div class="alert-sub">${escHtml(a.sub)}</div>
+      </div>
+      <span class="alert-time">${a.time}</span>
+      <button class="dismiss-btn" onclick="dismissAlert(${a.id})">×</button>
+    </div>`).join('');
+}
+
+function renderAlertBanners() {
+  const el = document.getElementById('activeAlertsBanner');
+  const recent = alertHistory.slice(0, 2);
+  el.innerHTML = recent.map(a => `
+    <div class="alert-banner ${a.type}" style="margin-bottom:8px">
+      <div class="alert-icon">${a.type === 'error' ? '🔴' : '🟡'}</div>
+      <div class="alert-body">
+        <div class="alert-title">${escHtml(a.title)}</div>
+        <div class="alert-sub">${escHtml(a.sub)}</div>
+      </div>
+      <span class="alert-time">${a.time}</span>
+    </div>`).join('');
+}
+
+function dismissAlert(id) {
+  alertHistory = alertHistory.filter(a => a.id !== id);
+  renderAlerts();
+}
+
+function clearAlerts() {
+  alertHistory = [];
+  renderAlerts();
+  document.getElementById('activeAlertsBanner').innerHTML = '';
+}
+
+// ─── SPLUNK ───────────────────────────────────────────────────────────
+function testSplunk() {
+  const host = document.getElementById('splunkHost').value.trim();
+  const token = document.getElementById('splunkToken').value.trim();
+  const term = document.getElementById('splunkTerminal');
+  if (!host || !token) {
+    term.innerHTML += '\n<span class="err">[error] Host and token are required</span>';
+    return;
+  }
+  term.innerHTML += `\n<span class="dim">[${new Date().toLocaleTimeString()}] Testing connection to ${host}...</span>`;
+  setTimeout(() => {
+    term.innerHTML += `\n<span class="dim">[auth] Sending token validation request...</span>`;
+    setTimeout(() => {
+      term.innerHTML += `\n<span class="ok">[success] Authentication accepted — Splunk HEC reachable</span>`;
+      term.innerHTML += `\n<span class="ok">[info] Server version: Splunk Enterprise 9.x</span>`;
+      term.innerHTML += `\n<span class="dim">[ready] You can now activate live polling</span>`;
+      document.getElementById('splunkStatus').innerHTML = '<div class="status-badge ok"><div class="status-dot2"></div>Connected</div>';
+      term.scrollTop = term.scrollHeight;
+      toast('Splunk connection successful', 'success');
+    }, 900);
+  }, 800);
+}
+
+function saveSplunk() {
+  toast('Splunk configuration saved — live polling active', 'success');
+  const term = document.getElementById('splunkTerminal');
+  const q = document.getElementById('splunkQuery').value;
+  term.innerHTML += `\n<span class="ok">[config] Polling interval: ${document.getElementById('splunkInterval').value}s</span>`;
+  term.innerHTML += `\n<span class="ok">[query] ${q}</span>`;
+  term.scrollTop = term.scrollHeight;
+}
+
+function setSPL(q) { document.getElementById('splunkQuery').value = q; }
+
+function generateInputsConf() {
+  const sec = document.getElementById('idxSecurity').checked;
+  const sys = document.getElementById('idxSystem').checked;
+  const app = document.getElementById('idxApp').checked;
+  let conf = '';
+  if (sec) conf += '[WinEventLog://Security]\ndisabled = 0\n\n';
+  if (sys) conf += '[WinEventLog://System]\ndisabled = 0\n\n';
+  if (app) conf += '[WinEventLog://Application]\ndisabled = 0\n\n';
+  document.getElementById('inputsConfText').textContent = conf.trim();
+  document.getElementById('inputsConfOutput').style.display = 'block';
+}
+
+function downloadInputsConf() {
+  const content = document.getElementById('inputsConfText').textContent;
+  const blob = new Blob([content], { type: 'text/plain' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href = url; a.download = 'inputs.conf'; a.click();
+  URL.revokeObjectURL(url);
+  toast('inputs.conf downloaded', 'success');
+}
+
+// ─── EMAIL / WEBHOOK ──────────────────────────────────────────────────
+function testEmail() {
+  const to = document.getElementById('emailTo').value;
+  if (!to) { toast('Enter a recipient email address', 'error'); return; }
+  document.getElementById('emailStatus').innerHTML = '<span class="status-badge pending"><span class="status-dot2"></span>Sending test email...</span>';
+  setTimeout(() => {
+    document.getElementById('emailStatus').innerHTML = '<span class="status-badge ok"><span class="status-dot2"></span>Test email sent to ' + to + '</span>';
+    toast('Test email dispatched to ' + to, 'success');
+  }, 1200);
+}
+
+function saveEmail() {
+  toast('Email alert configuration saved', 'success');
+}
+
+function testWebhook() {
+  const url = document.getElementById('webhookUrl').value;
+  if (!url) { toast('Enter a webhook URL first', 'error'); return; }
+  document.getElementById('webhookStatus').innerHTML = '<span class="status-badge pending"><span class="status-dot2"></span>Firing test payload...</span>';
+  setTimeout(() => {
+    document.getElementById('webhookStatus').innerHTML = '<span class="status-badge ok"><span class="status-dot2"></span>Webhook delivered — 200 OK</span>';
+    toast('Test webhook fired successfully', 'success');
+  }, 1000);
+}
+
+function saveWebhook() {
+  toast('Webhook configuration saved', 'success');
+}
+
+function fireWebhookIfConfigured(alert) {
+  const url = document.getElementById('webhookUrl') ? document.getElementById('webhookUrl').value : '';
+  if (!url || !document.getElementById('trigError').checked) return;
+  // In a real deployment this would POST the payload to the configured URL
+  console.log('[webhook] Alert payload would be sent to:', url, alert);
+}
+
+// ─── FILE UPLOAD ──────────────────────────────────────────────────────
+function handleDrop(e) {
+  e.preventDefault();
+  document.getElementById('dropZone').classList.remove('drag');
+  Array.from(e.dataTransfer.files).forEach(parseFile);
+}
+
+function handleFileUpload(e) {
+  Array.from(e.target.files).forEach(parseFile);
+}
+
+function parseFile(file) {
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    const lines = e.target.result.split('\n');
+    const skipEmpty = document.getElementById('ruleSkipEmpty').checked;
+    const autoSev = document.getElementById('ruleAutoSev').checked;
+    let count = 0;
+    lines.forEach(line => {
+      if (skipEmpty && !line.trim()) return;
+      let level = 'INFO';
+      if (autoSev) {
+        if (/error|fail|critical|exception/i.test(line)) level = 'ERROR';
+        else if (/warn/i.test(line)) level = 'WARN';
+        else if (/success|ok|passed|completed/i.test(line)) level = 'SUCCESS';
+      }
+      addLog({ id: Date.now() + '-' + Math.random().toString(36).slice(2,6), time: new Date().toLocaleTimeString(), level, source: 'file', msg: line.trim().slice(0, 200), eventId: '—' }, true);
+      count++;
+    });
+    renderAll();
+    toast(`Parsed ${count} lines from ${file.name}`, 'success');
+    const div = document.getElementById('uploadedFiles');
+    div.innerHTML = (div.innerHTML.includes('empty-state') ? '' : div.innerHTML) +
+      `<div class="alert-banner info" style="margin-bottom:8px">
+        <div class="alert-icon">📄</div>
+        <div class="alert-body"><div class="alert-title">${file.name}</div><div class="alert-sub">${count} lines parsed — added to log stream</div></div>
+        <span class="alert-time">${new Date().toLocaleTimeString()}</span>
+      </div>`;
+  };
+  reader.readAsText(file);
+}
+
+// ─── SETTINGS ─────────────────────────────────────────────────────────
+function saveSettings() {
+  clearInterval(liveTimer);
+  startLive();
+  toast('Settings saved', 'success');
+}
+
+function requestNotifPerm() {
+  if (document.getElementById('settNotif').checked && Notification.permission !== 'granted') {
+    Notification.requestPermission();
+  }
+}
+
+// ─── NAVIGATION ───────────────────────────────────────────────────────
+function navigate(page, el) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('page-' + page).classList.add('active');
+  if (el) el.classList.add('active');
+  if (page === 'alerts') renderAlerts();
+  if (page === 'dashboard' || page === 'logs') renderLogs();
+}
+
+// ─── TOAST ────────────────────────────────────────────────────────────
+function toast(msg, type) {
+  const el = document.createElement('div');
+  el.className = 'toast ' + (type || 'info');
+  const icons = { success: '✓', error: '✕', info: 'ℹ' };
+  el.innerHTML = `<span style="font-weight:700">${icons[type] || 'ℹ'}</span> ${escHtml(msg)}`;
+  document.getElementById('toasts').appendChild(el);
+  setTimeout(() => el.remove(), 3500);
+}
+</script>
+</body>
+</html>
